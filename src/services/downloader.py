@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 import re
+import threading
 from pathlib import Path
 from mutagen.mp4 import MP4
 from src.services.logger import download_logger
@@ -13,6 +14,8 @@ BIN_DIR = "bin"
 
 current_status = ""
 active_downloads = 0
+_download_lock = threading.Lock()
+_in_progress_ids: set[str] = set()
 
 def update_status(msg: str):
     global current_status
@@ -23,13 +26,22 @@ def update_status(msg: str):
 # バックグラウンドでのダウンロード処理
 def download_task(original_url: str):
     global active_downloads
-    active_downloads += 1
-    update_status(f"[Worker] ダウンロードタスクを準備中...")
     # URLから11桁の動画IDを抽出
     video_id = None
     id_match = re.search(r"(?:v=|\.be\/)([a-zA-Z0-9_-]{11})", original_url)
     if id_match:
         video_id = id_match.group(1)
+
+    # 同一動画IDの同時ダウンロード衝突（WinError 32 / ファイル破損）を防止
+    if video_id:
+        with _download_lock:
+            if video_id in _in_progress_ids:
+                update_status(f"[Worker] スキップ: 動画ID '{video_id}' は現在ダウンロード処理中です。")
+                return
+            _in_progress_ids.add(video_id)
+
+    active_downloads += 1
+    update_status(f"[Worker] ダウンロードタスクを準備中...")
 
     # URL変換
     music_url = original_url.replace("www.youtube.com", "music.youtube.com").replace("youtu.be/", "music.youtube.com/watch?v=")
@@ -44,6 +56,7 @@ def download_task(original_url: str):
         "--audio-quality", "128K",
         "--add-metadata",
         "--embed-thumbnail",
+        "--force-overwrites",
         "--ffmpeg-location", BIN_DIR,
         "-o", output_template
     ]
@@ -135,5 +148,8 @@ def download_task(original_url: str):
     except Exception as e:
         update_status(f"[Worker] 予期せぬエラーが発生しました: {str(e)}")
     finally:
+        if video_id:
+            with _download_lock:
+                _in_progress_ids.discard(video_id)
         active_downloads -= 1
         print("=" * 50 + "\n")
