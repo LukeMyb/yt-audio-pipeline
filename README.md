@@ -17,13 +17,18 @@ iPhone（iOSショートカット）からYouTubeのURLを送信し、PC上の�
 ## セットアップ手順
 
 ### 1. 必要な環境とライブラリのインストール
-Python 3.10以上 および **Node.js** をインストールしてください。
-（※Node.jsはYouTubeのボット対策(JSチャレンジ)を自動突破するために必須となります）
+**Python 3.11以上（推奨: 3.12）** および **Node.js**（YouTube の JS チャレンジ解決用に **Deno** も利用可能）をインストールしてください。
+- ※ `yt-dlp` は 2026.10.26 以降で Python 3.10 のサポートを終了しているため、Python 3.10 のままだと起動時の自動更新が止まり、YouTube の仕様変更時にダウンロードが失敗します。
+- ※ Node.js はフロントエンド（Webダッシュボード）の起動に必須です。JS チャレンジ（EJS）の自動突破には Deno または Node.js が使用されます。
 
-その後、プロジェクトのルートで以下のコマンドを実行して依存ライブラリを導入してください。
+その後、プロジェクトのルートで仮想環境（`.venv`）を作成し、依存ライブラリを導入してください。
 
 ```bash
-pip install -r requirements.txt
+# uv を使用して Python 3.12 の仮想環境（pip 込み）を作成する場合
+uv venv --python 3.12 --seed .venv
+
+# 依存ライブラリのインストール
+.venv\Scripts\pip install -r requirements.txt
 ```
 
 ### 2. YouTubeのCookie連携 (必須: Firefox)
